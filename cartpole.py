@@ -3,7 +3,7 @@ import numpy as np
 import random
 from collections import deque
 
-env = gym.make("cartpole-v1", render_mode="human")
+env = gym.make("CartPole-v1", render_mode="human")
 
 episodes = 500
 gamma = 0.99
@@ -20,7 +20,7 @@ class QNet:
         self.W2 = np.random.randn(hidden, action_size)*0.1
         
     def forward(self, x):
-        h = np.tanj(x@self.W1)
+        h = np.tanh(x@self.W1)
         return h@self.W2
 
     def train(self, states, targets):
@@ -45,6 +45,30 @@ for episode in range(episodes):
         if random.random() < epsilon:
             action = env.action_space.sample()
         else:
-            action = np.argmax(model)
+            action = np.argmax(model.forward(state))
+            
+        next_state, reward, done, _, _ = env.step(action)
+        memory.append((state, action, reward, next_state, done))
+        state = next_state
+        total_reward +=reward
+        
+        if len(memory)>=batch_Size:
+            batch = random.sample(memory, batch_Size)
+            states = np.array([b[0] for b in batch])
+            targets = model.forward(states)
+            
+            for i, (s, a, r, ns, d) in enumerate(batch):
+                targets[i][a] = r if d else r+gamma*np.max(model.forward(ns))
+            
+            model.train(states, targets)
+            
+        if done:
+            break
+
+        epsilon = max(epsilon_min, epsilon*epsilon_decay)
+        print(f"Episode {episode+1}: reward={total_reward:.0f}, epsilon={epsilon:.3f}")
+        
+    
+env.close()
         
     
